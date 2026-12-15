@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FGO终章柱子战素材统计</string>
+    <string name="accessibility_description">在 FGO 终章柱子战素材列表页面显示一个悬浮按钮。点击后需要你再次确认，才会截取当前屏幕并统计素材数量。截图仅在本机处理，不会上传。</string>
+    <string name="floating_button_label">材料识别</string>
+</resources>
