@@ -183,6 +183,7 @@ class FgoAccessibilityService : AccessibilityService() {
     private suspend fun collectPages(): List<ScanSnapshot> {
         val scanner = MaterialScanner(this)
         val snapshots = mutableListOf<ScanSnapshot>()
+        val progress = MaterialProgress()
         var previous: InventoryPage? = null
         var resets = 0
         var stalled = 0
@@ -230,6 +231,7 @@ class FgoAccessibilityService : AccessibilityService() {
                             continue
                         }
                         snapshots += snapshot
+                        if (progress.finished(snapshot.counts.keys, snapshot.classItems)) return snapshots
                         previous = page
                     }
                     failures = 0

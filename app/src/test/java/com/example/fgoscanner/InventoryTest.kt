@@ -1,6 +1,7 @@
 package com.example.fgoscanner
 
 import com.example.fgoscanner.analysis.GapAnalyzer
+import com.example.fgoscanner.capture.MaterialProgress
 import com.example.fgoscanner.data.FarmNodes
 import com.example.fgoscanner.data.Materials
 import com.example.fgoscanner.data.CellRead
@@ -11,6 +12,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class InventoryTest {
+    @Test fun stopOnLastDistinctCountWithoutAnotherSwipe() {
+        val progress = MaterialProgress()
+        val ids = Materials.BY_ID.keys.toList().reversed()
+        assertFalse(progress.finished(ids.drop(1).toSet(), emptySet()))
+        repeat(12) { assertFalse(progress.finished(setOf(ids.last()), emptySet())) }
+        assertTrue(progress.finished(setOf(ids.first()), emptySet()))
+    }
+
+    @Test fun missingMaterialsNeedConfirmedBoundaryAfterEnteringMaterials() {
+        val progress = MaterialProgress()
+        val pieces = setOf("剑阶银棋", "术阶金像")
+        assertFalse(progress.finished(emptySet(), pieces))
+        assertFalse(progress.finished(setOf(Materials.ALL.first().id), emptySet()))
+        repeat(20) { assertFalse(progress.finished(emptySet(), setOf("剑阶银棋"))) }
+        assertTrue(progress.finished(emptySet(), pieces))
+    }
+
     private fun page(vararg values: Int) = InventoryPage(
         GridGeometry(rows = values.size), 0f, 0f, false, false,
         values.map { value -> IntArray(16) { value } }

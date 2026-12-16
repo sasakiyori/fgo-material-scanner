@@ -48,5 +48,6 @@ data class ScanSnapshot(
     val imageWidth: Int,
     val imageHeight: Int,
     val reads: List<CellRead>,
-    val counts: Map<String, Int>
+    val counts: Map<String, Int>,
+    val classItems: Set<String> = emptySet()
 )

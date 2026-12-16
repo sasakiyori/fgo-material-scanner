@@ -104,13 +104,17 @@ class MaterialScanner(context: Context) {
             imageWidth = full.width,
             imageHeight = full.height,
             reads = reads,
-            counts = mergeCounts(reads)
+            counts = mergeCounts(reads),
+            classItems = cells.values.mapNotNull { it.classItem }.toSet()
         )
     }
 
     fun close() = recognizer.close()
 
-    private data class CellText(val name: String?, val count: Int?, val hasUnit: Boolean = false)
+    private data class CellText(
+        val name: String?, val count: Int?, val hasUnit: Boolean = false,
+        val classItem: String? = null
+    )
 
     private suspend fun readCellTexts(
         grid: Bitmap,
@@ -137,7 +141,8 @@ class MaterialScanner(context: Context) {
                 found[index] = CellText(
                     name = name ?: previous.name,
                     count = count ?: previous.count,
-                    hasUnit = if (count != null) text.endsWith("个") else previous.hasUnit
+                    hasUnit = if (count != null) text.endsWith("个") else previous.hasUnit,
+                    classItem = ClassItem.find(text)?.value ?: previous.classItem
                 )
             }
         }
@@ -145,6 +150,7 @@ class MaterialScanner(context: Context) {
     }
 
     private companion object {
+        val ClassItem = Regex("[剑弓枪骑术暗杀狂]阶(?:银棋|金像)")
         val NUMBER = Regex("[\\d,]+")
         val OFFSETS = intArrayOf(-12, -9, -6, -3, 0, 6, 12)
         // 部分实拍模板（如封魔之灯）起点比卡片顶端低约 10% 行高。
