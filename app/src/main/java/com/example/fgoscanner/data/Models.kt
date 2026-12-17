@@ -43,11 +43,28 @@ internal fun mergeCounts(reads: List<CellRead>): Map<String, Int> {
         }
 }
 
+/** 有分歧的数量即使经投票选出，也保留复核标记。 */
+internal fun reviewIds(reads: List<CellRead>): Set<String> =
+    reads.filter { it.materialId != null }.groupBy { it.materialId!! }
+        .filterValues { observations ->
+            val positive = observations.filter { it.count > 0 }
+            positive.map { it.count }.distinct().size > 1 ||
+                positive.none { it.hasCountUnit && it.confidence >= .85f }
+        }.keys
+
 data class ScanSnapshot(
     val timestamp: Long,
     val imageWidth: Int,
     val imageHeight: Int,
     val reads: List<CellRead>,
     val counts: Map<String, Int>,
-    val classItems: Set<String> = emptySet()
-)
+    val classItems: Set<String> = emptySet(),
+    val needsReview: Set<String> = emptySet()
+) {
+    fun reviewNotes(): List<String> = buildList {
+        val uncertain = Materials.ALL.filter { it.id in needsReview && it.id in counts }
+        val missing = Materials.ALL.filter { it.id !in counts }
+        if (uncertain.isNotEmpty()) add("以下素材的读数有分歧或识别把握较低，请核对数量。" + uncertain.joinToString("、") { it.name })
+        if (missing.isNotEmpty()) add("以下素材可能未持有或数量未读出，暂按 0 计算。" + missing.joinToString("、") { it.name })
+    }
+}

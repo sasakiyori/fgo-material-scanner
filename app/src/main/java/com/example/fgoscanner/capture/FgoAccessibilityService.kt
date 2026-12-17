@@ -14,11 +14,14 @@ import com.example.fgoscanner.FgoScannerApp
 import com.example.fgoscanner.analysis.GapAnalyzer
 import com.example.fgoscanner.analysis.ReportGenerator
 import com.example.fgoscanner.data.FarmNodes
+import com.example.fgoscanner.vision.PageNotFound
 import com.example.fgoscanner.vision.InventoryPage
+import com.example.fgoscanner.vision.InventoryViewport
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.CancellationException
 import com.example.fgoscanner.data.ScanSnapshot
 import com.example.fgoscanner.data.mergeCounts
+import com.example.fgoscanner.data.reviewIds
 import com.example.fgoscanner.vision.MaterialScanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -120,7 +123,12 @@ class FgoAccessibilityService : AccessibilityService() {
 
                 CaptureBus.emit(CaptureEvent.Done)
                 withContext(Dispatchers.Main) {
-                    FloatingController.showResult(this@FgoAccessibilityService, "截取完成\n已扫描 ${snapshots.size} 屏，识别到 ${merged.counts.size} 种目标素材。\n报告已生成，请回到应用查看。")
+                    val hint = if (merged.reviewNotes().isEmpty()) {
+                        "报告已生成，请回到应用查看。"
+                    } else {
+                        "部分素材需核对，请查看报告中的提示。"
+                    }
+                    FloatingController.showResult(this@FgoAccessibilityService, "截取完成\n已扫描 ${snapshots.size} 屏，识别到 ${merged.counts.size} 种目标素材。\n$hint")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -144,7 +152,8 @@ class FgoAccessibilityService : AccessibilityService() {
         return snapshots.first().copy(
             timestamp = System.currentTimeMillis(),
             reads = reads,
-            counts = mergeCounts(reads)
+            counts = mergeCounts(reads),
+            needsReview = reviewIds(reads)
         )
     }
 
@@ -188,25 +197,35 @@ class FgoAccessibilityService : AccessibilityService() {
         var resets = 0
         var stalled = 0
         var failures = 0
-        var problem = "请保持横屏，停留在 FGO「持有道具一览」后重试。"
+        var problem = "未能读取道具列表，请重新截取。"
         try {
             while (snapshots.size < MAX_PAGES) {
                 delay(600)
                 check(++failures <= 3) { problem }
                 checkGameWindow()
+                problem = "系统截图超时，请检查无障碍服务后重试。"
                 val bitmap = takeScreenshotOnce { problem = it } ?: continue
                 try {
-                    val page = InventoryPage.detect(bitmap) ?: continue
-                    val h = bitmap.height.toFloat()
+                    val viewport = InventoryViewport(bitmap.width, bitmap.height)
+                    val page = try {
+                        InventoryPage.detect(bitmap, viewport)
+                    } catch (e: PageNotFound) {
+                        problem = e.message.orEmpty()
+                        continue
+                    }
+                    val h = viewport.height.toFloat()
+                    val gridTop = bitmap.height * page.grid.top
+                    val rowHeight = bitmap.height * (page.grid.bottom - page.grid.top) / page.grid.rows
+                    val touchX = bitmap.width * (page.grid.left + .72f * (page.grid.right - page.grid.left))
                     val prior = previous
                     if (prior == null && !page.atTop) {
                         check(++resets <= 3) { "无法回到列表顶部，请手动回顶后重试。" }
                         // 滑块接近顶端时仍可能露出半行，最后一小段直接拖动列表。
-                        if (page.thumbY < h * .24f) {
-                            val start = h * (page.grid.top + .09f)
-                            swipe(bitmap.width * .62f, start, start + .42f * h)
+                        if (page.thumbY < viewport.screenY(.24f)) {
+                            val start = gridTop + rowHeight * .45f
+                            swipe(touchX, start, start + .42f * h)
                         } else {
-                            swipe(page.thumbX, page.thumbY, h * .14f)
+                            swipe(page.thumbX, page.thumbY, viewport.screenY(.14f))
                         }
                         failures = 0
                         continue
@@ -236,8 +255,8 @@ class FgoAccessibilityService : AccessibilityService() {
                     }
                     failures = 0
                     // 行间空隙不接受拖动，从完整卡片中部起滑。
-                    val start = h * (page.grid.top + if (page.grid.rows >= 3) .49f else .29f)
-                    swipe(bitmap.width * .62f, start, start - .28f * h)
+                    val start = gridTop + rowHeight * (if (page.grid.rows >= 3) 2.45f else 1.45f)
+                    swipe(touchX, start, start - 1.4f * rowHeight)
                 } finally {
                     bitmap.recycle()
                 }

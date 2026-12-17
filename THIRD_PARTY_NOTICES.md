@@ -2,7 +2,7 @@
 
 本项目 MIT 许可仅涵盖原创代码及原创文档。游戏名称、美术、图标模板、启动图以及界面截图中的游戏内容归各自权利人所有，未随项目授予 MIT 许可。请在再分发前自行确认使用权。
 
-以下清单基于 v0.1.1 的 Gradle releaseRuntimeClasspath，包含传递依赖、平台和版本约束，按 Maven 元数据分组。SDK 内置的其他组件及其许可文本见应用「设置 → 许可与声明 → SDK 声明」。
+以下清单基于 v0.1.2 的 Gradle releaseRuntimeClasspath，包含传递依赖、平台和版本约束，按 Maven 元数据分组。SDK 内置的其他组件及其许可文本见应用「设置 → 许可与声明 → SDK 声明」。
 
 ## Google ML Kit
 

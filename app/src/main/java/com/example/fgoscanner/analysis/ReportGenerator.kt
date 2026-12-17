@@ -19,6 +19,7 @@ object ReportGenerator {
         sb.append("<p class='meta'>截图时间：${esc(time)}　分辨率：${snapshot.imageWidth}×${snapshot.imageHeight}　" +
             "已识别目标素材：${snapshot.counts.size} / ${analysis.gaps.size} 种</p>")
 
+        snapshot.reviewNotes().forEach { sb.append("<p class='card'>${esc(it)}</p>") }
         sb.append("<div class='card'><h2>刷取建议</h2><p class='summary'>${esc(analysis.summary)}</p>")
         sb.append("<p class='meta'>缺口均值 ${fmt(analysis.meanDeficit)}　中位数 ${fmt(analysis.medianDeficit)}" +
             "　短板：${analysis.dominant?.material?.name?.let { esc(it) } ?: "无"}</p></div>")

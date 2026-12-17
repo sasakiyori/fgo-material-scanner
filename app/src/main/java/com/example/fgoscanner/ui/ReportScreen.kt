@@ -107,6 +107,13 @@ fun ReportScreen(
                 }
             } else {
                 analysis?.let { result ->
+                    snapshot.reviewNotes().forEach { note ->
+                        item {
+                            Card(Modifier.fillMaxWidth()) {
+                                Text(note, modifier = Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
                     item { RecommendationSummary(result, snapshot.counts.size) }
                     if (result.topNodes.isNotEmpty()) {
                         item { RankingHeader(result.topNodes.size) }

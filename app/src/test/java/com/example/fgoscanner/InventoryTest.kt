@@ -7,11 +7,79 @@ import com.example.fgoscanner.data.Materials
 import com.example.fgoscanner.data.CellRead
 import com.example.fgoscanner.data.GridGeometry
 import com.example.fgoscanner.data.mergeCounts
+import com.example.fgoscanner.data.reviewIds
+import com.example.fgoscanner.data.ScanSnapshot
 import com.example.fgoscanner.vision.InventoryPage
+import com.example.fgoscanner.vision.InventoryViewport
 import org.junit.Assert.*
 import org.junit.Test
 
 class InventoryTest {
+    @Test fun detectQuantityBandsAtDifferentScales() {
+        for (height in listOf(540, 720, 900, 1080, 1440)) {
+            val column = IntArray(height)
+            for (row in 0..3) {
+                val top = ((.236f + .2f * row) * height).toInt()
+                column.fill(0x4064a0, top, top + (.087f * height).toInt())
+            }
+            val bands = InventoryPage.findBands(column, false)
+            val centers = InventoryPage.rowCenters(bands, height)
+            assertEquals(4, centers.size)
+            assertEquals(.20f * height, (centers.last() - centers.first()) / 3, 1f)
+            assertTrue(InventoryPage.rowCenters(bands.filterIndexed { i, _ -> i != 1 }, height).isEmpty())
+        }
+    }
+
+    @Test fun rejectBlackFramesAndShortHighlights() {
+        val pixels = IntArray(720)
+        assertTrue(InventoryPage.findBands(pixels, true).isEmpty())
+        pixels.fill(0xffffff, 120, 132)
+        pixels.fill(0xffffff, 636, 682)
+        assertEquals(listOf(636..681), InventoryPage.findBands(pixels, true))
+        assertTrue(InventoryPage.findBands(pixels, false).isEmpty())
+    }
+
+    @Test fun reviewUncertainCountsEvenAfterVoting() {
+        val reads = listOf(
+            CellRead(0, 0, "conflict", 11, 1f, true),
+            CellRead(0, 0, "conflict", 1, 1f, true),
+            CellRead(1, 0, "weak", 12, .79f, true),
+            CellRead(1, 1, "unitless", 33, 1f),
+            CellRead(0, 1, "confirmed", 87, .8f),
+            CellRead(0, 1, "confirmed", 87, 1f, true),
+            CellRead(1, 2, "missing", 0, 1f)
+        )
+        assertEquals(setOf("conflict", "weak", "unitless", "missing"), reviewIds(reads))
+        val all = Materials.ALL.associate { it.id to 42 }
+        val snapshot = ScanSnapshot(0, 1280, 800, emptyList(), all)
+        assertTrue(snapshot.reviewNotes().isEmpty())
+        val first = Materials.ALL.first()
+        val last = Materials.ALL.last()
+        val notes = snapshot.copy(counts = all - first.id, needsReview = setOf(last.id)).reviewNotes()
+        assertTrue(notes.first().contains(last.name))
+        assertTrue(notes.last().contains(first.name))
+    }
+
+    @Test fun tabletBordersShiftInventoryAndGesturesTogether() {
+        val game = InventoryViewport(1280, 800)
+        assertEquals(720, game.height)
+        assertEquals(40, game.offsetY)
+        assertEquals(1253, game.x(.851f))
+        assertEquals(140.8f, game.screenY(.14f), .001f)
+        assertEquals(157f / 800, game.gridY(117f), .0001f)
+        assertEquals(760f / 800, game.gridY(730f), .0001f)
+    }
+
+    @Test fun wideScreensKeepFullHeightAndCenteredBar() {
+        for (width in listOf(1920, 2400)) {
+            val game = InventoryViewport(width, 1080)
+            assertEquals(1080, game.height)
+            assertEquals(0, game.offsetY)
+            assertEquals(width / 2 + 919, game.x(.851f))
+            assertEquals(.5f, game.gridY(540f), .0001f)
+        }
+    }
+
     @Test fun stopOnLastDistinctCountWithoutAnotherSwipe() {
         val progress = MaterialProgress()
         val ids = Materials.BY_ID.keys.toList().reversed()

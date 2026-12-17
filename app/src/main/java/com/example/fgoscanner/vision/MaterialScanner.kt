@@ -36,10 +36,20 @@ class MaterialScanner(context: Context) {
 
         val gridTop = (geometry.top * full.height).toInt()
         val gridBottom = (geometry.bottom * full.height).toInt()
-        val grid = Bitmap.createBitmap(full, left, gridTop, right - left, gridBottom - gridTop)
+        // 固定每行 216 像素，与 1080p 的游戏区相同。保留原始截图供翻页定位。
+        val crop = Bitmap.createBitmap(full, left, gridTop, right - left, gridBottom - gridTop)
+        val grid = Bitmap.createScaledBitmap(crop, GRID_WIDTH, ROW_HEIGHT * geometry.rows, true)
+        if (crop !== grid && crop !== full) crop.recycle()
+        try {
+            scanGrid(full, grid, geometry)
+        } finally {
+            if (grid !== full) grid.recycle()
+        }
+    }
 
+    private suspend fun scanGrid(full: Bitmap, grid: Bitmap, geometry: GridGeometry): ScanSnapshot {
         val cells = readCellTexts(grid, geometry)
-        check(cells.values.any { it.count != null }) { "未读到道具数量" }
+        check(cells.values.any { it.count != null }) { "未读到道具数量，请提高游戏分辨率或关闭画面遮挡后重试。" }
         val reads = mutableListOf<CellRead>()
 
         val cellWidth = grid.width.toFloat() / geometry.columns
@@ -97,9 +107,7 @@ class MaterialScanner(context: Context) {
                 )
             }
         }
-        grid.recycle()
-
-        ScanSnapshot(
+        return ScanSnapshot(
             timestamp = System.currentTimeMillis(),
             imageWidth = full.width,
             imageHeight = full.height,
@@ -150,6 +158,8 @@ class MaterialScanner(context: Context) {
     }
 
     private companion object {
+        const val GRID_WIDTH = 1310
+        const val ROW_HEIGHT = 216
         val ClassItem = Regex("[剑弓枪骑术暗杀狂]阶(?:银棋|金像)")
         val NUMBER = Regex("[\\d,]+")
         val OFFSETS = intArrayOf(-12, -9, -6, -3, 0, 6, 12)

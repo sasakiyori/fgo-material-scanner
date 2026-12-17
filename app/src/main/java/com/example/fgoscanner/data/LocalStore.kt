@@ -1,6 +1,7 @@
 package com.example.fgoscanner.data
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
@@ -78,6 +79,7 @@ class LocalStore(context: Context) {
             .put("imageWidth", s.imageWidth)
             .put("imageHeight", s.imageHeight)
             .put("counts", counts)
+            .put("needsReview", JSONArray(s.needsReview.toList()))
     }
 
     private fun jsonToSnapshot(obj: JSONObject): ScanSnapshot {
@@ -89,7 +91,10 @@ class LocalStore(context: Context) {
             imageWidth = obj.getInt("imageWidth"),
             imageHeight = obj.getInt("imageHeight"),
             reads = emptyList(),
-            counts = counts
+            counts = counts,
+            needsReview = obj.optJSONArray("needsReview")?.let { ids ->
+                (0 until ids.length()).map { ids.getString(it) }.toSet()
+            }.orEmpty()
         )
     }
 
